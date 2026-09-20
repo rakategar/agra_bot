@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1c2b21; margin: 0; padding: 40px 44px; font-size: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #1f7a3f; padding-bottom: 16px; }
+  .company { font-size: 18px; font-weight: 700; color: #1f7a3f; letter-spacing: .3px; }
+  .company-sub { margin-top: 4px; color: #55665c; line-height: 1.6; }
+  .doc-title { text-align: right; }
+  .doc-title h1 { margin: 0; font-size: 26px; letter-spacing: 3px; color: #1f7a3f; }
+  .doc-title div { color: #55665c; margin-top: 4px; }
+  .meta { display: flex; justify-content: space-between; margin-top: 26px; gap: 24px; }
+  .meta section { flex: 1; }
+  .label { text-transform: uppercase; font-size: 9px; letter-spacing: 1.2px; color: #8a9990; margin-bottom: 6px; }
+  .meta strong { font-size: 13px; }
+  .meta p { margin: 2px 0; line-height: 1.6; }
+  table { width: 100%; border-collapse: collapse; margin-top: 26px; }
+  th { background: #1f7a3f; color: #fff; text-align: left; padding: 10px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+  td { padding: 12px 10px; border-bottom: 1px solid #e2e9e4; vertical-align: top; }
+  td.num, th.num { text-align: right; }
+  .totals { margin-top: 18px; margin-left: auto; width: 55%; }
+  .totals div { display: flex; justify-content: space-between; padding: 7px 0; }
+  .totals .grand { border-top: 2px solid #1f7a3f; font-weight: 700; font-size: 14px; color: #1f7a3f; }
+  .totals .due { background: #f1f8f3; padding: 10px 12px; margin-top: 8px; font-weight: 700; }
+  .pay { margin-top: 28px; background: #f6f8f7; border-left: 4px solid #1f7a3f; padding: 14px 16px; line-height: 1.8; }
+  .notes { margin-top: 20px; color: #55665c; line-height: 1.7; }
+  .notes li { margin-bottom: 3px; }
+  .foot { margin-top: 34px; border-top: 1px solid #e2e9e4; padding-top: 12px; display: flex; justify-content: space-between; color: #8a9990; font-size: 10px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <div class="company">{{COMPANY_NAME}}</div>
+      <div class="company-sub">
+        {{COMPANY_BUSINESS}}<br />
+        {{COMPANY_LOCATION}}<br />
+        {{COMPANY_WA}} &nbsp;|&nbsp; {{COMPANY_EMAIL}} &nbsp;|&nbsp; IG {{COMPANY_IG}}
+      </div>
+    </div>
+    <div class="doc-title">
+      <h1>INVOICE</h1>
+      <div>{{INVOICE_NO}}</div>
+      <div>Tanggal: {{TANGGAL}}</div>
+      <div>Berlaku s/d: {{BERLAKU}}</div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <section>
+      <div class="label">Ditagihkan kepada</div>
+      <strong>{{CLIENT_NAMA}}</strong>
+      <p>{{CLIENT_PERUSAHAAN}}</p>
+      <p>{{CLIENT_KONTAK}}</p>
+    </section>
+    <section>
+      <div class="label">Lokasi pekerjaan</div>
+      <p>{{LOKASI}}</p>
+      <div class="label" style="margin-top:12px">Rencana pengerjaan</div>
+      <p>{{JADWAL}}</p>
+    </section>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:48%">Deskripsi pekerjaan</th>
+        <th class="num">Luas (ha)</th>
+        <th class="num">Harga / ha</th>
+        <th class="num">Jumlah</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>
+          <strong>Jasa penyemprotan drone - {{UNIT_NAME}}</strong><br />
+          Termasuk drone, operator bersertifikat, baterai, genset, dan pemetaan lahan awal.<br />
+          Bahan semprot/pupuk disediakan oleh client.
+        </td>
+        <td class="num">{{LUAS}}</td>
+        <td class="num">{{HARGA_HA}}</td>
+        <td class="num">{{SUBTOTAL}}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div><span>Subtotal</span><span>{{SUBTOTAL}}</span></div>
+    <div class="grand"><span>Total nilai pekerjaan</span><span>{{TOTAL}}</span></div>
+    <div class="due"><span>DP {{DP_PERSEN}}% - dibayar sekarang</span><span>{{DP}}</span></div>
+    <div><span>Sisa pelunasan setelah pekerjaan selesai</span><span>{{SISA}}</span></div>
+  </div>
+
+  <div class="pay">
+    <strong>Pembayaran</strong><br />
+    {{BANK_NAME}}<br />
+    No. Rekening: <strong>{{BANK_ACCOUNT}}</strong><br />
+    Atas nama: <strong>{{BANK_HOLDER}}</strong><br />
+    Konfirmasi dengan mengirim bukti transfer ke WhatsApp ini.
+  </div>
+
+  <div class="notes">
+    <div class="label">Ketentuan</div>
+    <ul>
+      <li>Minimum order {{MIN_HA}} hektar per kunjungan.</li>
+      <li>{{SETTLEMENT_NOTE}}</li>
+      <li>Jadwal dikonfirmasi setelah DP diterima. Pekerjaan digeser tanpa biaya tambahan bila hujan deras atau angin di atas 6 m/s.</li>
+      <li>Belum termasuk bahan semprot, serta biaya mobilisasi untuk lokasi lebih dari 100 km dari basecamp.</li>
+    </ul>
+  </div>
+
+  <div class="foot">
+    <span>Dokumen ini sah tanpa tanda tangan basah.</span>
+    <span>{{COMPANY_NAME}}</span>
+  </div>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1c2b21; margin: 0; padding: 40px 44px; font-size: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #1f7a3f; padding-bottom: 16px; }
+  .company { font-size: 18px; font-weight: 700; color: #1f7a3f; letter-spacing: .3px; }
+  .company-sub { margin-top: 4px; color: #55665c; line-height: 1.6; }
+  .doc-title { text-align: right; }
+  .doc-title h1 { margin: 0; font-size: 26px; letter-spacing: 3px; color: #1f7a3f; }
+  .doc-title div { color: #55665c; margin-top: 4px; }
+  .stamp { margin-top: 26px; display: inline-block; border: 2px solid #1f7a3f; color: #1f7a3f; padding: 8px 18px; font-weight: 700; letter-spacing: 2px; transform: rotate(-2deg); }
+  .label { text-transform: uppercase; font-size: 9px; letter-spacing: 1.2px; color: #8a9990; margin-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+  td { padding: 10px; border-bottom: 1px solid #e2e9e4; }
+  td.k { width: 34%; color: #55665c; }
+  .amount { margin-top: 22px; background: #f1f8f3; border-left: 4px solid #1f7a3f; padding: 16px; }
+  .amount .big { font-size: 22px; font-weight: 700; color: #1f7a3f; }
+  .amount .terbilang { margin-top: 6px; font-style: italic; color: #55665c; }
+  .sisa { margin-top: 16px; line-height: 1.8; }
+  .foot { margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .ttd { text-align: center; width: 220px; }
+  .ttd .line { margin-top: 56px; border-top: 1px solid #1c2b21; padding-top: 6px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <div class="company">{{COMPANY_NAME}}</div>
+      <div class="company-sub">
+        {{COMPANY_BUSINESS}}<br />
+        {{COMPANY_LOCATION}}<br />
+        {{COMPANY_WA}} &nbsp;|&nbsp; {{COMPANY_EMAIL}} &nbsp;|&nbsp; IG {{COMPANY_IG}}
+      </div>
+    </div>
+    <div class="doc-title">
+      <h1>KWITANSI</h1>
+      <div>No. {{KWITANSI_NO}}</div>
+      <div>Ref. Invoice {{INVOICE_NO}}</div>
+      <div>Tanggal: {{TANGGAL}}</div>
+    </div>
+  </div>
+
+  <div class="stamp">PEMBAYARAN DP DITERIMA</div>
+
+  <table>
+    <tr><td class="k">Telah diterima dari</td><td><strong>{{CLIENT_NAMA}}</strong> - {{CLIENT_PERUSAHAAN}}</td></tr>
+    <tr><td class="k">Untuk pembayaran</td><td>DP {{DP_PERSEN}}% jasa penyemprotan drone {{UNIT_NAME}}, luas {{LUAS}} hektar</td></tr>
+    <tr><td class="k">Lokasi pekerjaan</td><td>{{LOKASI}}</td></tr>
+    <tr><td class="k">Rencana pengerjaan</td><td>{{JADWAL}}</td></tr>
+    <tr><td class="k">Metode pembayaran</td><td>Transfer {{BANK_NAME}} {{BANK_ACCOUNT}} a.n. {{BANK_HOLDER}}</td></tr>
+  </table>
+
+  <div class="amount">
+    <div class="label">Jumlah diterima</div>
+    <div class="big">{{DP}}</div>
+    <div class="terbilang">Terbilang: {{TERBILANG}} rupiah</div>
+  </div>
+
+  <div class="sisa">
+    Total nilai pekerjaan {{TOTAL}}. Sisa pelunasan <strong>{{SISA}}</strong> dibayarkan setelah pekerjaan selesai dan diserahterimakan.<br />
+    Jadwal pengerjaan dikonfirmasi ulang oleh tim operasional maksimal H-1.
+  </div>
+
+  <div class="foot">
+    <div style="color:#8a9990;font-size:10px">Dokumen ini sah tanpa tanda tangan basah.</div>
+    <div class="ttd">
+      <div>{{COMPANY_LOCATION}}, {{TANGGAL}}</div>
+      <div class="line">{{COMPANY_NAME}}</div>
+    </div>
+  </div>
+</body>
+</html>
