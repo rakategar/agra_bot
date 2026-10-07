@@ -66,7 +66,7 @@ function page(): Page {
 
 client.on("ready", async () => {
   await patchMediaSending(page());
-  log(`Putri siap. Model: ${CONFIG.model}`);
+  log(`Dede siap. Model: ${CONFIG.model}`);
   log(`Admin human: ${ADMIN_WA_ID}`);
   log(`Follow-up otomatis setelah ${CONFIG.followupHours} jam tanpa balasan.`);
   startFollowupScheduler(messenger);

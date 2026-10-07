@@ -1,4 +1,4 @@
-import { ADMIN_WA_ID, formatRupiah } from "../config";
+import { ADMIN_PERSON, ADMIN_WA_ID, formatRupiah } from "../config";
 import {
   activeLeads,
   addMessage,
@@ -116,12 +116,12 @@ export async function handleAdmin(text: string, messenger: Messenger): Promise<b
       updateOrder(order.id, { status: "dp_lunas", receipt_path: receiptPath });
       updateContact(order.wa_id, { stage: "dibayar" });
 
-      const pesan = `Kak, DP-nya sudah masuk dan terkonfirmasi ya. Ini aku kirim kwitansinya. Jadwal pengerjaan nanti dikonfirmasi ulang sama tim operasional maksimal H-1.`;
+      const pesan = `Kak, DP-nya sudah masuk dan terkonfirmasi ya. Ini aku kirim kwitansinya, dikonfirmasi langsung oleh ${ADMIN_PERSON.name} selaku ${ADMIN_PERSON.title}. Jadwal pengerjaan nanti dikonfirmasi ulang sama tim operasional maksimal H-1.`;
       await sendAsHuman(order.wa_id, pesan, messenger);
       await messenger.sendDocument(
         order.wa_id,
         receiptPath,
-        `Kwitansi pembayaran DP - ${order.invoice_no}`
+        `Kwitansi pembayaran DP - ${order.invoice_no} (${ADMIN_PERSON.name}, ${ADMIN_PERSON.title})`
       );
       addMessage(order.wa_id, "assistant", pesan);
       addMessage(order.wa_id, "assistant", "(mengirim kwitansi pembayaran DP ke client)");

@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { renderPdf } from "./render";
-import { COMPANY, INVOICE_DIR, TERMS, formatRupiah } from "../config";
+import { ADMIN_PERSON, COMPANY, INVOICE_DIR, TERMS, formatRupiah } from "../config";
 import { Contact, Order } from "../db";
 import { UNITS, UnitKey } from "../knowledge/products";
 
@@ -65,6 +65,8 @@ function baseValues(contact: Contact, order: Order): Record<string, string> {
     BANK_NAME: TERMS.bank.name,
     BANK_ACCOUNT: TERMS.bank.accountNumber,
     BANK_HOLDER: TERMS.bank.accountHolder,
+    ADMIN_NAME: ADMIN_PERSON.name,
+    ADMIN_TITLE: ADMIN_PERSON.title,
   };
 }
 

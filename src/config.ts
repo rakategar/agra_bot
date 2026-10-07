@@ -42,6 +42,12 @@ export const COMPANY = {
   whatsapp: "+62 823-1092-1932",
 };
 
+/** Identitas admin yang melayani client - dipakai di persona, invoice, penagihan, dan kwitansi. */
+export const ADMIN_PERSON = {
+  name: "Dede",
+  title: "Business Growth Manager",
+};
+
 /** Ketentuan komersial. Ubah di sini kalau term berubah - tidak ada harga hardcode di tempat lain. */
 export const TERMS = {
   minHectare: 10,

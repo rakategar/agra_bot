@@ -1,7 +1,7 @@
-# Putri — Chatbot WhatsApp PT Moratano Agro Nusantara
+# Dede — Chatbot WhatsApp PT Moratano Agro Nusantara
 
 Bot admin otomatis untuk melayani calon client jasa sewa drone sprayer sawit.
-Balasan 100% berbasis NLP (Claude Haiku 4.5) dengan persona admin bernama **Putri** —
+Balasan 100% berbasis NLP (Claude Haiku 4.5) dengan persona admin bernama **Dede** —
 bukan bot menu/keyword. Bot bisa mengirim **foto unit**, menghitung estimasi,
 menerbitkan **invoice PDF**, menerima bukti transfer, dan mengirim **kwitansi**
 setelah admin manusia mengonfirmasi pembayaran.
@@ -32,7 +32,7 @@ client mengirim foto bukti transfer.
 
 ## Alur bot
 
-1. **Tanya-jawab** — Putri menggali lokasi, luas lahan, dan jenis aplikasi.
+1. **Tanya-jawab** — Dede menggali lokasi, luas lahan, dan jenis aplikasi.
 2. **Pricelist** — saat client minta daftar harga/brosur/penawaran atau bertanya
    harga secara umum, bot mengirim **gambar pricelist** (foto kedua unit, harga per
    hektar, spesifikasi ringkas, ketentuan) lewat tool `kirim_pricelist`, lalu langsung
@@ -45,7 +45,7 @@ client mengirim foto bukti transfer.
    lalu menjelaskan singkat lewat teks.
 4. **Estimasi** — dihitung lewat tool, bukan dikarang model.
 5. **Invoice** — setelah deal, bot cek kelengkapan data. Yang kurang ditanyakan
-   sendiri oleh Putri, lalu invoice PDF dikirim ke client + tembusan ke admin.
+   sendiri oleh Dede, lalu invoice PDF dikirim ke client + tembusan ke admin.
 6. **Pembayaran** — client kirim foto bukti transfer → diteruskan ke admin human
    → admin balas `/ok <no invoice>` → bot mengirim kwitansi PDF ke client.
 7. **Follow-up** — kalau client diam 3 jam, bot mengirim satu pesan susulan

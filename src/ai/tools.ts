@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { TERMS, formatRupiah } from "../config";
+import { ADMIN_PERSON, TERMS, formatRupiah } from "../config";
 import {
   createOrder,
   ensureContact,
@@ -244,7 +244,7 @@ export async function runTool(
       await ctx.messenger.sendDocument(
         ctx.waId,
         pdfPath,
-        `Invoice ${order.invoice_no} - ${formatRupiah(order.total ?? 0)}`
+        `Invoice ${order.invoice_no} - ${formatRupiah(order.total ?? 0)} (PIC: ${ADMIN_PERSON.name}, ${ADMIN_PERSON.title})`
       );
       await notifyInvoice(ctx.messenger, contact, order, pdfPath);
 
@@ -255,7 +255,7 @@ export async function runTool(
         dp: formatRupiah(order.dp ?? 0),
         rekening: `${TERMS.bank.name} ${TERMS.bank.accountNumber} a.n. ${TERMS.bank.accountHolder}`,
         instruksi:
-          "PDF invoice sudah terkirim ke client. Sampaikan nominal DP dan rekening tujuan, lalu minta client kirim foto bukti transfer ke chat ini.",
+          `PDF invoice sudah terkirim ke client atas nama ${ADMIN_PERSON.name} (${ADMIN_PERSON.title}). Sampaikan nominal DP dan rekening tujuan, lalu minta client kirim foto bukti transfer ke chat ini.`,
       });
     }
 

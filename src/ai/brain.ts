@@ -9,7 +9,7 @@ const client = new Anthropic({ apiKey: CONFIG.anthropicApiKey });
 
 const MAX_TOOL_ROUNDS = 4;
 
-/** Catatan aksi tool yang disimpan ke riwayat supaya Putri ingat apa yang sudah dia lakukan. */
+/** Catatan aksi tool yang disimpan ke riwayat supaya Dede ingat apa yang sudah dia lakukan. */
 const TOOL_NOTE: Record<string, (input: Record<string, unknown>) => string> = {
   kirim_foto_unit: (input) => `(mengirim foto unit: ${String(input.unit)})`,
   buat_invoice: () => "(mengirim file invoice PDF ke client)",
@@ -45,7 +45,7 @@ export interface BrainResult {
 }
 
 /**
- * Menyusun balasan Putri untuk satu client.
+ * Menyusun balasan Dede untuk satu client.
  * Riwayat diambil dari database; tool dieksekusi lokal dan efeknya
  * (foto, PDF, notifikasi admin) langsung dikirim lewat messenger.
  */

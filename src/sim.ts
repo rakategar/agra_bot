@@ -1,5 +1,5 @@
 /**
- * Simulator terminal: menguji otak Putri tanpa perlu menyambung WhatsApp.
+ * Simulator terminal: menguji otak Dede tanpa perlu menyambung WhatsApp.
  *   npm run sim
  * Ketik pesan sebagai client. Awali dengan "!" untuk berperan sebagai admin
  * (contoh: !/list, !/ok INV/MAN/202609/001). Ketik "!bukti" untuk mensimulasikan
@@ -27,13 +27,13 @@ const label = (waId: string) => (waId === ADMIN_WA_ID ? "ADMIN" : "CLIENT");
 
 const messenger: Messenger = {
   async sendText(waId, text) {
-    console.log(`\n  Putri -> ${label(waId)}: ${text}`);
+    console.log(`\n  Dede -> ${label(waId)}: ${text}`);
   },
   async sendImage(waId, filePath, caption) {
-    console.log(`\n  Putri -> ${label(waId)} [FOTO ${path.basename(filePath)}]${caption ? ` ${caption}` : ""}`);
+    console.log(`\n  Dede -> ${label(waId)} [FOTO ${path.basename(filePath)}]${caption ? ` ${caption}` : ""}`);
   },
   async sendDocument(waId, filePath, caption) {
-    console.log(`\n  Putri -> ${label(waId)} [FILE ${filePath}]${caption ? ` ${caption}` : ""}`);
+    console.log(`\n  Dede -> ${label(waId)} [FILE ${filePath}]${caption ? ` ${caption}` : ""}`);
   },
   async typing() {
     // tanpa delay di simulator
@@ -42,7 +42,7 @@ const messenger: Messenger = {
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
-console.log("Simulator Putri. Nomor client simulasi:", CLIENT_WA_ID);
+console.log("Simulator Dede. Nomor client simulasi:", CLIENT_WA_ID);
 console.log('Awali "!" untuk perintah admin, "!bukti" untuk kirim bukti transfer.\n');
 rl.setPrompt("client> ");
 rl.prompt();
