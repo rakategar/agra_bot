@@ -5,6 +5,7 @@ import { addMessage, ensureContact, latestOrder, now, updateContact, updateOrder
 import { Messenger } from "../messenger";
 import { notifyPaymentProof } from "./notify";
 import { Identity, sendAsHuman } from "./inbound";
+import { getSettings } from "../settings";
 
 /**
  * Client mengirim gambar - diperlakukan sebagai bukti transfer.
@@ -39,7 +40,7 @@ export async function handlePaymentProof(
 
   await notifyPaymentProof(messenger, contact, order, filePath);
 
-  if (!contact.bot_enabled) return;
+  if (!contact.bot_enabled || !getSettings().bot.globalEnabled) return;
   const reply =
     order?.invoice_no
       ? `Makasih kak, bukti transfernya sudah aku terima. Aku teruskan dulu ke tim keuangan buat dicek ya, nanti aku kabari lagi kalau sudah masuk.`

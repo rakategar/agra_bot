@@ -1,4 +1,5 @@
 import { ADMIN_PERSON, ADMIN_WA_ID, formatRupiah } from "../config";
+import type { Order } from "../db";
 import {
   activeLeads,
   addMessage,
@@ -109,23 +110,8 @@ export async function handleAdmin(text: string, messenger: Messenger): Promise<b
         : latestOrder(resolveWaId(argument));
       if (!order) return reply(messenger, "Order tidak ketemu. Cek lagi nomor invoice atau nomor WA-nya.");
 
-      const contact = getContact(order.wa_id);
-      if (!contact) return reply(messenger, "Data client tidak ketemu.");
-
-      const receiptPath = await renderReceiptPdf(contact, order);
-      updateOrder(order.id, { status: "dp_lunas", receipt_path: receiptPath });
-      updateContact(order.wa_id, { stage: "dibayar" });
-
-      const pesan = `Kak, DP-nya sudah masuk dan terkonfirmasi ya. Ini aku kirim kwitansinya, dikonfirmasi langsung oleh ${ADMIN_PERSON.name} selaku ${ADMIN_PERSON.title}. Jadwal pengerjaan nanti dikonfirmasi ulang sama tim operasional maksimal H-1.`;
-      await sendAsHuman(order.wa_id, pesan, messenger);
-      await messenger.sendDocument(
-        order.wa_id,
-        receiptPath,
-        `Kwitansi pembayaran DP - ${order.invoice_no} (${ADMIN_PERSON.name}, ${ADMIN_PERSON.title})`
-      );
-      addMessage(order.wa_id, "assistant", pesan);
-      addMessage(order.wa_id, "assistant", "(mengirim kwitansi pembayaran DP ke client)");
-      updateContact(order.wa_id, { last_outbound_at: now() });
+      if (!getContact(order.wa_id)) return reply(messenger, "Data client tidak ketemu.");
+      await confirmPayment(order, messenger);
 
       await messenger.sendText(
         ADMIN_WA_ID,
@@ -143,4 +129,28 @@ export async function handleAdmin(text: string, messenger: Messenger): Promise<b
 async function reply(messenger: Messenger, text: string): Promise<true> {
   await messenger.sendText(ADMIN_WA_ID, text);
   return true;
+}
+
+/**
+ * Konfirmasi DP: buat kwitansi, kirim ke client, tandai order dp_lunas.
+ * Dipakai perintah WhatsApp /ok dan tombol "Konfirmasi DP" di dashboard.
+ */
+export async function confirmPayment(order: Order, messenger: Messenger): Promise<string> {
+  const contact = getContact(order.wa_id);
+  if (!contact) throw new Error("Data client tidak ketemu");
+  const receiptPath = await renderReceiptPdf(contact, order);
+  updateOrder(order.id, { status: "dp_lunas", receipt_path: receiptPath });
+  updateContact(order.wa_id, { stage: "dibayar" });
+
+  const pesan = `Kak, DP-nya sudah masuk dan terkonfirmasi ya. Ini aku kirim kwitansinya, dikonfirmasi langsung oleh ${ADMIN_PERSON.name} selaku ${ADMIN_PERSON.title}. Jadwal pengerjaan nanti dikonfirmasi ulang sama tim operasional maksimal H-1.`;
+  await sendAsHuman(order.wa_id, pesan, messenger);
+  await messenger.sendDocument(
+    order.wa_id,
+    receiptPath,
+    `Kwitansi pembayaran DP - ${order.invoice_no} (${ADMIN_PERSON.name}, ${ADMIN_PERSON.title})`
+  );
+  addMessage(order.wa_id, "assistant", pesan);
+  addMessage(order.wa_id, "assistant", "(mengirim kwitansi pembayaran DP ke client)");
+  updateContact(order.wa_id, { last_outbound_at: now() });
+  return receiptPath;
 }

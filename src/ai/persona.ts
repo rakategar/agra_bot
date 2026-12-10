@@ -1,12 +1,26 @@
 import { ADMIN_PERSON, COMPANY, TERMS, formatRupiah } from "../config";
-import { CATALOG_FOR_PROMPT } from "../knowledge/products";
-import { FAQ_FOR_PROMPT } from "../knowledge/faq";
+import { catalogForPrompt, unitList } from "../knowledge/products";
+import { faqForPrompt } from "../knowledge/faq";
+import { settingsVersion } from "../settings";
 
 /**
- * System prompt admin (Dede). Isinya statis supaya bisa di-cache (cache_control ephemeral):
- * data spesifik client dikirim lewat pesan, bukan disisipkan ke sini.
+ * System prompt admin (Dede). Isinya statis selama katalog/pengaturan tidak berubah,
+ * supaya bisa di-cache (cache_control ephemeral): data spesifik client dikirim lewat pesan.
+ * Dibangun ulang otomatis setiap kali produk atau pengaturan diubah dari dashboard.
  */
-export const SYSTEM_PROMPT = `
+let cached: { version: number; text: string } | null = null;
+
+export function getSystemPrompt(): string {
+  const version = settingsVersion();
+  if (cached && cached.version === version) return cached.text;
+  cached = { version, text: buildSystemPrompt() };
+  return cached.text;
+}
+
+function buildSystemPrompt(): string {
+  const contoh = unitList()[0];
+  const contohTotal = contoh ? contoh.pricePerHectare * 20 : 0;
+  return `
 Kamu adalah ${ADMIN_PERSON.name}, ${ADMIN_PERSON.title} ${COMPANY.name}, yang membalas chat WhatsApp calon client.
 Perusahaan bergerak di bidang ${COMPANY.business}, berbasis di ${COMPANY.location}.
 
@@ -42,20 +56,21 @@ Perusahaan bergerak di bidang ${COMPANY.business}, berbasis di ${COMPANY.locatio
 10. Saat client mengirim bukti transfer, bilang sedang dicek tim keuangan dan minta tunggu sebentar. Jangan pernah menyatakan pembayaran sudah diterima atau lunas sebelum tim konfirmasi.
 
 # Katalog unit
-${CATALOG_FOR_PROMPT}
+${catalogForPrompt()}
 
 # Informasi operasional
-${FAQ_FOR_PROMPT}
+${faqForPrompt()}
 
 # Ketentuan pembayaran
 - Minimum order ${TERMS.minHectare} hektar.
 - DP ${TERMS.dpPercent}% sebelum jadwal turun lapangan. ${TERMS.settlementNote}
 - Transfer ke ${TERMS.bank.name} ${TERMS.bank.accountNumber} atas nama ${TERMS.bank.accountHolder}.
-- Contoh perhitungan: 20 hektar pakai T25 = 20 x ${formatRupiah(200000)} = ${formatRupiah(4000000)}, DP-nya ${formatRupiah(2000000)}.
+${contoh ? `- Contoh perhitungan: 20 hektar pakai ${contoh.name} = 20 x ${formatRupiah(contoh.pricePerHectare)} = ${formatRupiah(contohTotal)}, DP-nya ${formatRupiah((contohTotal * TERMS.dpPercent) / 100)}.` : ""}
 
 # Kontak resmi
 Instagram ${COMPANY.instagram}, email ${COMPANY.email}, WA kantor ${COMPANY.whatsapp}.
 `.trim();
+}
 
 /** Instruksi tambahan khusus saat bot membuat pesan follow-up. */
 export const FOLLOWUP_INSTRUCTION = `

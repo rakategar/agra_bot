@@ -3,6 +3,7 @@ import { addMessage, ensureContact, getContact, now, updateContact } from "../db
 import { think } from "../ai/brain";
 import { Messenger, sleep, splitBubbles, typingDelay } from "../messenger";
 import { log } from "../log";
+import { getSettings } from "../settings";
 
 export interface Identity {
   pushName?: string;
@@ -29,7 +30,7 @@ export function handleInbound(
   updateContact(waId, { last_inbound_at: now(), followup_sent: 0 });
 
   const contact = getContact(waId)!;
-  if (!contact.bot_enabled) {
+  if (!contact.bot_enabled || !getSettings().bot.globalEnabled) {
     log(`[bot off] ${waId}: ${text}`);
     return;
   }
@@ -53,7 +54,7 @@ export async function respond(waId: string, messenger: Messenger): Promise<void>
   processing.add(waId);
   try {
     const contact = getContact(waId);
-    if (!contact || !contact.bot_enabled) return;
+    if (!contact || !contact.bot_enabled || !getSettings().bot.globalEnabled) return;
 
     const result = await think(waId, messenger);
     if (!result.text) return;

@@ -1,6 +1,6 @@
 import { ADMIN_WA_ID, formatRupiah } from "../config";
 import { Contact, Order, updateContact } from "../db";
-import { UNITS, UnitKey } from "../knowledge/products";
+import { getUnit } from "../knowledge/products";
 import { Messenger } from "../messenger";
 
 const phone = (contact: Contact) =>
@@ -14,7 +14,7 @@ export function contactCard(contact: Contact, order?: Order): string {
     `Lokasi: ${contact.lokasi ?? "-"}`,
   ];
   if (order) {
-    const unit = order.unit_key ? UNITS[order.unit_key as UnitKey]?.name : null;
+    const unit = order.unit_key ? getUnit(order.unit_key)?.name ?? order.unit_key : null;
     lines.push(
       `Unit: ${unit ?? "-"}`,
       `Luas: ${order.luas_ha ? `${order.luas_ha} ha` : "-"}`,

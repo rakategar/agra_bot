@@ -1,16 +1,23 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { CONFIG } from "../config";
-import { addMessage, history } from "../db";
+import { addMessage, history, logUsage } from "../db";
 import { Messenger } from "../messenger";
-import { SYSTEM_PROMPT } from "./persona";
-import { TOOL_DEFS, runTool } from "./tools";
+import { getSystemPrompt } from "./persona";
+import { getToolDefs, runTool } from "./tools";
 
-const client = new Anthropic({ apiKey: CONFIG.anthropicApiKey });
+const client = new Anthropic({
+  apiKey: CONFIG.apiKey,
+  ...(CONFIG.baseUrl ? { baseURL: CONFIG.baseUrl } : {}),
+});
+
+const THINKING_PARAM =
+  CONFIG.thinking === "off" ? { thinking: { type: "disabled" as const } } : {};
 
 const MAX_TOOL_ROUNDS = 4;
 
 /** Catatan aksi tool yang disimpan ke riwayat supaya Dede ingat apa yang sudah dia lakukan. */
 const TOOL_NOTE: Record<string, (input: Record<string, unknown>) => string> = {
+  kirim_pricelist: () => "(mengirim gambar pricelist)",
   kirim_foto_unit: (input) => `(mengirim foto unit: ${String(input.unit)})`,
   buat_invoice: () => "(mengirim file invoice PDF ke client)",
   eskalasi_ke_admin: () => "(meneruskan ke admin senior)",
@@ -73,10 +80,11 @@ export async function think(
       model: CONFIG.model,
       max_tokens: 700,
       system: [
-        { type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
+        { type: "text", text: getSystemPrompt(), cache_control: { type: "ephemeral" } },
       ],
-      tools: extraInstruction ? [] : TOOL_DEFS,
+      tools: extraInstruction ? [] : getToolDefs(),
       messages,
+      ...THINKING_PARAM,
     });
 
     usageIn += response.usage.input_tokens;
@@ -116,9 +124,27 @@ export async function think(
     messages.push({ role: "user", content: results });
   }
 
+  logUsage(waId, extraInstruction ? "followup" : "reply", usageIn, usageOut);
   return {
     text: finalText,
     toolsUsed,
     usage: { input: usageIn, output: usageOut },
   };
+}
+
+/** Klien LLM yang sama, dipakai dashboard untuk analisa lead. */
+export async function complete(system: string, prompt: string, maxTokens = 600): Promise<string> {
+  const response = await client.messages.create({
+    model: CONFIG.model,
+    max_tokens: maxTokens,
+    system,
+    messages: [{ role: "user", content: prompt }],
+    ...THINKING_PARAM,
+  });
+  logUsage(null, "analisa", response.usage.input_tokens, response.usage.output_tokens);
+  return response.content
+    .filter((block): block is Anthropic.TextBlock => block.type === "text")
+    .map((block) => block.text)
+    .join("\n")
+    .trim();
 }

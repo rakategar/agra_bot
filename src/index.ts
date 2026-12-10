@@ -11,9 +11,13 @@ import { handleAdmin } from "./flow/admin";
 import { startFollowupScheduler } from "./flow/followup";
 import { closeRenderer } from "./doc/render";
 import { markSeen, patchMediaSending, setChatState } from "./wa-page";
+import { setWaState, waStatus } from "./wa-status";
+import { startDashboard } from "./dashboard/server";
+import { emit } from "./events";
+import { ignoreSender, isDebtCollection, isIgnored, purgeConversation, sweepDebtConversations } from "./flow/screen";
 
-if (!CONFIG.anthropicApiKey) {
-  console.error("ANTHROPIC_API_KEY belum diisi di file .env. Lihat .env.example");
+if (!CONFIG.apiKey) {
+  console.error("LLM_API_KEY belum diisi di file .env. Lihat .env.example");
   process.exit(1);
 }
 
@@ -36,9 +40,11 @@ const messenger: Messenger = {
   },
   async typing(waId, ms) {
     try {
+      emit({ type: "typing", wa_id: waId, on: true });
       await setChatState(page(), waId, "typing");
       await sleep(ms);
       await setChatState(page(), waId, "stop");
+      emit({ type: "typing", wa_id: waId, on: false });
     } catch (error) {
       log("[typing] gagal:", String(error));
       await sleep(ms);
@@ -47,15 +53,28 @@ const messenger: Messenger = {
 };
 
 client.on("qr", (qr) => {
-  console.log("\nScan QR ini pakai WhatsApp bot (Perangkat tertaut):\n");
+  console.log("\nScan QR ini pakai WhatsApp bot (Perangkat tertaut) - atau buka dashboard:\n");
   qrcode.generate(qr, { small: true });
+  setWaState("menunggu_scan", { qr });
 });
 
-client.on("loading_screen", (percent, message) => log(`[loading] ${percent}% ${message}`));
+client.on("loading_screen", (percent, message) => {
+  log(`[loading] ${percent}% ${message}`);
+  if (waStatus.state !== "siap") setWaState("memuat", { qr: null });
+});
 client.on("change_state", (state) => log("[state]", state));
-client.on("authenticated", () => log("Autentikasi berhasil."));
-client.on("auth_failure", (msg) => log("Autentikasi gagal:", msg));
-client.on("disconnected", (reason) => log("Terputus dari WhatsApp:", reason));
+client.on("authenticated", () => {
+  log("Autentikasi berhasil.");
+  setWaState("terautentikasi", { qr: null });
+});
+client.on("auth_failure", (msg) => {
+  log("Autentikasi gagal:", msg);
+  setWaState("gagal_autentikasi");
+});
+client.on("disconnected", (reason) => {
+  log("Terputus dari WhatsApp:", reason);
+  setWaState("terputus", { readyAt: null });
+});
 
 /** Halaman puppeteer milik client - dipakai untuk tambalan dan aksi tingkat rendah. */
 function page(): Page {
@@ -66,6 +85,7 @@ function page(): Page {
 
 client.on("ready", async () => {
   await patchMediaSending(page());
+  setWaState("siap", { qr: null, readyAt: Date.now(), me: client.info?.wid?._serialized ?? null });
   log(`Dede siap. Model: ${CONFIG.model}`);
   log(`Admin human: ${ADMIN_WA_ID}`);
   log(`Follow-up otomatis setelah ${CONFIG.followupHours} jam tanpa balasan.`);
@@ -144,6 +164,11 @@ client.on("message", async (msg) => {
 
     const chatId = await resolveChatId(msg.from);
 
+    if (isIgnored(chatId) || isIgnored(msg.from)) {
+      log(`[abaikan] nomor diabaikan: ${chatId}`);
+      return;
+    }
+
     // Tandai sudah dibaca supaya client melihat centang biru seperti admin manusia.
     try {
       await markSeen(page(), chatId);
@@ -154,6 +179,14 @@ client.on("message", async (msg) => {
     if (await isFromAdmin(msg)) {
       const handled = await handleAdmin(msg.body ?? "", messenger);
       if (!handled) log("[admin] pesan bukan perintah, diabaikan");
+      return;
+    }
+
+    // Penagihan utang / pinjol / paylater: jangan dibalas & jangan tampil di dashboard.
+    if (isDebtCollection(msg.body ?? "")) {
+      ignoreSender(chatId, "penagihan");
+      purgeConversation(chatId);
+      log(`[abaikan] pesan penagihan dari ${chatId}, nomor dimasukkan daftar abaikan`);
       return;
     }
 
@@ -190,7 +223,13 @@ client.on("message", async (msg) => {
   }
 });
 
+sweepDebtConversations();
+
+// Dashboard admin (port DASHBOARD_PORT, default 8088).
+const dashboard = startDashboard({ messenger, resolveChatId });
+
 async function shutdown() {
+  dashboard?.close();
   log("Menutup...");
   await closeRenderer().catch(() => undefined);
   await client.destroy().catch(() => undefined);

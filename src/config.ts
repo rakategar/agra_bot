@@ -21,8 +21,14 @@ function env(name: string, fallback?: string): string {
 }
 
 export const CONFIG = {
-  anthropicApiKey: env("ANTHROPIC_API_KEY", ""),
-  model: env("CLAUDE_MODEL", "claude-haiku-4-5"),
+  // Provider LLM berformat Anthropic Messages API. Kosongkan LLM_BASE_URL untuk Anthropic asli,
+  // atau isi endpoint kompatibel (mis. DeepSeek: https://api.deepseek.com/anthropic).
+  // Nama lama ANTHROPIC_API_KEY / CLAUDE_MODEL tetap dibaca sebagai fallback.
+  apiKey: env("LLM_API_KEY", process.env.ANTHROPIC_API_KEY ?? ""),
+  baseUrl: env("LLM_BASE_URL", ""),
+  model: env("LLM_MODEL", process.env.CLAUDE_MODEL ?? "claude-haiku-4-5"),
+  // "off" = matikan mode thinking (lebih cepat & murah). Kosong = default provider.
+  thinking: env("LLM_THINKING", ""),
   adminNumber: env("ADMIN_NUMBER", "6282160834691"),
   followupHours: Number(env("FOLLOWUP_HOURS", "3")),
   debounceSeconds: Number(env("DEBOUNCE_SECONDS", "6")),

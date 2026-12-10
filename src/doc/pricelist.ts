@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { COMPANY, DATA_DIR, TERMS, formatRupiah } from "../config";
-import { UNIT_LIST, Unit } from "../knowledge/products";
+import { Unit, unitList } from "../knowledge/products";
+import { settingsVersion } from "../settings";
 import { renderImage } from "./render";
 
 const TEMPLATE = path.join(__dirname, "templates", "pricelist.html");
@@ -9,6 +10,7 @@ const OUTPUT = path.join(DATA_DIR, "pricelist.png");
 
 /** Foto unit disisipkan sebagai data URI supaya pricelist jadi satu gambar utuh. */
 function imageDataUri(filePath: string): string {
+  if (!filePath) return "";
   try {
     const extension = path.extname(filePath).replace(".", "") || "jpeg";
     const mime = extension === "png" ? "image/png" : "image/jpeg";
@@ -42,13 +44,12 @@ function card(unit: Unit): string {
  * Render pricelist jadi satu gambar PNG (langsung tampil di WhatsApp).
  * Hasilnya di-cache; dibuat ulang otomatis kalau template, data produk, atau foto berubah.
  */
-export async function getPricelistImage(): Promise<string> {
-  const sources = [TEMPLATE, path.join(__dirname, "..", "knowledge", "products.ts")]
-    .concat(UNIT_LIST.map((unit) => unit.photo))
-    .filter((file) => fs.existsSync(file));
-  const newestSource = Math.max(...sources.map((file) => fs.statSync(file).mtimeMs));
+let renderedVersion = -1;
 
-  if (fs.existsSync(OUTPUT) && fs.statSync(OUTPUT).mtimeMs > newestSource) return OUTPUT;
+export async function getPricelistImage(): Promise<string> {
+  const version = settingsVersion();
+  if (renderedVersion === version && fs.existsSync(OUTPUT)) return OUTPUT;
+  const UNIT_LIST = unitList();
 
   const periode = new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" });
   const html = fs
@@ -69,5 +70,7 @@ export async function getPricelistImage(): Promise<string> {
       return values[key] ?? "-";
     });
 
-  return renderImage(html, OUTPUT, 1000);
+  const out = await renderImage(html, OUTPUT, 1000);
+  renderedVersion = version;
+  return out;
 }

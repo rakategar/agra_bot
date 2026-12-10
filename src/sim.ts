@@ -16,8 +16,8 @@ import { handlePaymentProof } from "./flow/media";
 import { handleAdmin } from "./flow/admin";
 import { closeRenderer } from "./doc/render";
 
-if (!CONFIG.anthropicApiKey) {
-  console.error("ANTHROPIC_API_KEY belum diisi di file .env");
+if (!CONFIG.apiKey) {
+  console.error("LLM_API_KEY belum diisi di file .env");
   process.exit(1);
 }
 

@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { CONFIG } from "./config";
+import { emit } from "./events";
 
 // node:sqlite bawaan Node 22+ - tidak perlu dependency native tambahan.
 export const db = new DatabaseSync(CONFIG.dbPath);
@@ -48,6 +49,45 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at    INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_orders_wa ON orders(wa_id, id);
+
+CREATE TABLE IF NOT EXISTS products (
+  key             TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  aliases         TEXT NOT NULL DEFAULT '[]',
+  stock           INTEGER NOT NULL DEFAULT 0,
+  price_per_ha    INTEGER NOT NULL DEFAULT 0,
+  photo           TEXT,
+  photo_caption   TEXT,
+  headline        TEXT,
+  specs           TEXT NOT NULL DEFAULT '{}',
+  best_for        TEXT,
+  active          INTEGER NOT NULL DEFAULT 1,
+  sort            INTEGER NOT NULL DEFAULT 0,
+  updated_at      INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS llm_usage (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  wa_id      TEXT,
+  kind       TEXT NOT NULL,
+  input      INTEGER NOT NULL,
+  output     INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_messages_time ON messages(created_at);
+
+-- Nomor yang pesannya diabaikan total (penagih utang, spam, atau dihapus admin).
+CREATE TABLE IF NOT EXISTS ignored_senders (
+  wa_id      TEXT PRIMARY KEY,
+  reason     TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
 `);
 
 // Migrasi ringan untuk database yang dibuat sebelum kolom phone ada.
@@ -56,6 +96,27 @@ const contactColumns = (db.prepare("PRAGMA table_info(contacts)").all() as { nam
 );
 if (!contactColumns.includes("phone")) {
   db.exec("ALTER TABLE contacts ADD COLUMN phone TEXT;");
+}
+for (const column of ["notes", "ai_summary"]) {
+  if (!contactColumns.includes(column)) db.exec(`ALTER TABLE contacts ADD COLUMN ${column} TEXT;`);
+}
+for (const column of ["ai_summary_at", "dash_seen_at"]) {
+  if (!contactColumns.includes(column)) {
+    db.exec(`ALTER TABLE contacts ADD COLUMN ${column} INTEGER;`);
+    // Chat lama dianggap sudah dibaca saat dashboard pertama kali dipasang.
+    if (column === "dash_seen_at") db.exec(`UPDATE contacts SET dash_seen_at = ${Date.now()};`);
+  }
+}
+const messageColumns = (db.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map(
+  (row) => row.name
+);
+if (!messageColumns.includes("source")) {
+  // client | bot | admin (dari dashboard) | system (catatan aksi)
+  db.exec("ALTER TABLE messages ADD COLUMN source TEXT;");
+  db.exec(`UPDATE messages SET source = CASE
+    WHEN role = 'user' THEN 'client'
+    WHEN body LIKE '(%' THEN 'system'
+    ELSE 'bot' END;`);
 }
 
 export interface Contact {
@@ -72,6 +133,10 @@ export interface Contact {
   last_inbound_at: number | null;
   last_outbound_at: number | null;
   created_at: number;
+  notes?: string | null;
+  ai_summary?: string | null;
+  ai_summary_at?: number | null;
+  dash_seen_at?: number | null;
 }
 
 export interface Order {
@@ -107,6 +172,7 @@ export function ensureContact(waId: string, pushName?: string, phone?: string): 
   db.prepare(
     "INSERT INTO contacts (wa_id, push_name, phone, created_at) VALUES (?, ?, ?, ?)"
   ).run(waId, pushName ?? null, phone ?? null, now());
+  emit({ type: "contact", wa_id: waId });
   return getContact(waId)!;
 }
 
@@ -141,6 +207,10 @@ const CONTACT_FIELDS = [
   "admin_notified",
   "last_inbound_at",
   "last_outbound_at",
+  "notes",
+  "ai_summary",
+  "ai_summary_at",
+  "dash_seen_at",
 ] as const;
 
 export function updateContact(waId: string, patch: Partial<Record<(typeof CONTACT_FIELDS)[number], unknown>>): void {
@@ -153,15 +223,38 @@ export function updateContact(waId: string, patch: Partial<Record<(typeof CONTAC
     ...entries.map(([, value]) => value as never),
     waId
   );
+  emit({ type: "contact", wa_id: waId });
 }
 
-export function addMessage(waId: string, role: "user" | "assistant", body: string): void {
-  db.prepare("INSERT INTO messages (wa_id, role, body, created_at) VALUES (?, ?, ?, ?)").run(
-    waId,
+export type MessageSource = "client" | "bot" | "admin" | "system";
+
+export function addMessage(
+  waId: string,
+  role: "user" | "assistant",
+  body: string,
+  source?: MessageSource
+): void {
+  const src: MessageSource =
+    source ?? (role === "user" ? "client" : body.startsWith("(") ? "system" : "bot");
+  const createdAt = now();
+  const info = db
+    .prepare("INSERT INTO messages (wa_id, role, body, created_at, source) VALUES (?, ?, ?, ?, ?)")
+    .run(waId, role, body, createdAt, src);
+  emit({
+    type: "message",
+    wa_id: waId,
+    id: Number(info.lastInsertRowid),
     role,
+    source: src,
     body,
-    now()
-  );
+    created_at: createdAt,
+  });
+}
+
+export function logUsage(waId: string | null, kind: string, input: number, output: number): void {
+  db.prepare(
+    "INSERT INTO llm_usage (wa_id, kind, input, output, created_at) VALUES (?, ?, ?, ?, ?)"
+  ).run(waId, kind, input, output, now());
 }
 
 export function history(waId: string, limit = 24): { role: "user" | "assistant"; body: string }[] {
@@ -190,6 +283,7 @@ export function createOrder(waId: string, patch: Partial<Order>): Order {
     .run(waId, now());
   const id = Number(info.lastInsertRowid);
   if (Object.keys(patch).length > 0) updateOrder(id, patch);
+  emit({ type: "order", wa_id: waId, id });
   return db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as unknown as Order;
 }
 
@@ -218,7 +312,9 @@ export function updateOrder(id: number, patch: Partial<Order>): Order {
       id
     );
   }
-  return db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as unknown as Order;
+  const fresh = db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as unknown as Order;
+  if (fresh) emit({ type: "order", wa_id: fresh.wa_id, id });
+  return fresh;
 }
 
 /** Nomor invoice berjalan: INV/MAN/YYYYMM/NNN */

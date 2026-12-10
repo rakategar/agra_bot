@@ -4,6 +4,7 @@ import { think } from "../ai/brain";
 import { FOLLOWUP_INSTRUCTION } from "../ai/persona";
 import { Messenger } from "../messenger";
 import { sendAsHuman } from "./inbound";
+import { getSettings } from "../settings";
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -13,6 +14,7 @@ const CHECK_INTERVAL_MS = 5 * 60 * 1000;
  */
 export function startFollowupScheduler(messenger: Messenger): NodeJS.Timeout {
   const tick = async () => {
+    if (!getSettings().bot.globalEnabled) return;
     const cutoff = now() - CONFIG.followupHours * 3_600_000;
     for (const candidate of followupCandidates(cutoff)) {
       try {

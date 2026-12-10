@@ -3,7 +3,7 @@ import path from "path";
 import { renderPdf } from "./render";
 import { ADMIN_PERSON, COMPANY, INVOICE_DIR, TERMS, formatRupiah } from "../config";
 import { Contact, Order } from "../db";
-import { UNITS, UnitKey } from "../knowledge/products";
+import { getUnit } from "../knowledge/products";
 
 const TEMPLATE_DIR = path.join(__dirname, "templates");
 
@@ -33,7 +33,7 @@ export function terbilang(n: number): string {
 }
 
 function baseValues(contact: Contact, order: Order): Record<string, string> {
-  const unit = UNITS[(order.unit_key ?? "t25") as UnitKey];
+  const unit = getUnit(order.unit_key) ?? { name: order.unit_key ?? "-", pricePerHectare: order.harga_per_ha ?? 0 };
   const total = order.total ?? 0;
   const dp = order.dp ?? 0;
   const berlaku = new Date(Date.now() + TERMS.validityDays * 86_400_000);

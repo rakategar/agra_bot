@@ -11,7 +11,7 @@ import {
 } from "../db";
 import { renderInvoicePdf } from "../doc/invoice";
 import { getPricelistImage } from "../doc/pricelist";
-import { UNITS, UNIT_LIST, UnitKey, matchUnit } from "../knowledge/products";
+import { Unit, getUnit, matchUnit, unitList } from "../knowledge/products";
 import { Messenger, sleep } from "../messenger";
 import { notifyInvoice, notifyEscalation, notifyNewLead } from "../flow/notify";
 
@@ -20,7 +20,11 @@ export interface ToolContext {
   messenger: Messenger;
 }
 
-export const TOOL_DEFS: Anthropic.Tool[] = [
+/** Definisi tool dibangun dari katalog aktif supaya pilihan unit selalu sesuai dashboard. */
+export function getToolDefs(): Anthropic.Tool[] {
+  const keys = unitList().map((unit) => unit.key);
+  const unitEnum = keys.length ? keys : ["-"];
+  return [
   {
     name: "kirim_pricelist",
     description:
@@ -46,7 +50,7 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
       properties: {
         unit: {
           type: "string",
-          enum: ["t25", "t25p", "semua"],
+          enum: [...unitEnum, "semua"],
           description: "Unit yang fotonya dikirim. Pakai 'semua' kalau client belum menentukan pilihan.",
         },
       },
@@ -65,7 +69,7 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
         perusahaan: { type: "string", description: "Nama perusahaan/kebun, boleh 'Perorangan'" },
         lokasi: { type: "string", description: "Alamat atau lokasi lahan" },
         luas_ha: { type: "number", description: "Luas lahan dalam hektar" },
-        unit: { type: "string", enum: ["t25", "t25p"], description: "Unit yang dipilih client" },
+        unit: { type: "string", enum: unitEnum, description: "Kode unit yang dipilih client" },
         jadwal: { type: "string", description: "Rencana tanggal pengerjaan, apa adanya dari client" },
       },
       additionalProperties: false,
@@ -78,7 +82,7 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
     input_schema: {
       type: "object",
       properties: {
-        unit: { type: "string", enum: ["t25", "t25p"] },
+        unit: { type: "string", enum: unitEnum },
         luas_ha: { type: "number" },
       },
       required: ["unit", "luas_ha"],
@@ -106,6 +110,7 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
     },
   },
 ];
+}
 
 function currentOrder(waId: string): Order {
   const order = latestOrder(waId);
@@ -116,7 +121,8 @@ function currentOrder(waId: string): Order {
 
 function recalc(order: Order): Order {
   if (!order.unit_key || !order.luas_ha) return order;
-  const unit = UNITS[order.unit_key as UnitKey];
+  const unit = getUnit(order.unit_key);
+  if (!unit) return order;
   const total = Math.round(unit.pricePerHectare * order.luas_ha);
   return updateOrder(order.id, {
     harga_per_ha: unit.pricePerHectare,
@@ -125,7 +131,11 @@ function recalc(order: Order): Order {
   });
 }
 
-async function sendUnitPhoto(ctx: ToolContext, unit: (typeof UNIT_LIST)[number]): Promise<void> {
+async function sendUnitPhoto(ctx: ToolContext, unit: Unit): Promise<void> {
+  if (!unit.photo) {
+    await ctx.messenger.sendText(ctx.waId, unit.photoCaption || unit.name);
+    return;
+  }
   await ctx.messenger.sendImage(ctx.waId, unit.photo, unit.photoCaption);
 }
 
@@ -139,7 +149,7 @@ export async function runTool(
   switch (name) {
     case "kirim_pricelist": {
       const pricelist = await getPricelistImage();
-      const daftar = UNIT_LIST.map(
+      const daftar = unitList().map(
         (unit) => `${unit.name} ${formatRupiah(unit.pricePerHectare)}/ha`
       ).join(", ");
       await ctx.messenger.sendImage(
@@ -151,7 +161,7 @@ export async function runTool(
         })} - ${daftar}. Harga sudah termasuk operator.`
       );
       if (input.sertakan_foto_unit === true) {
-        for (const unit of UNIT_LIST) {
+        for (const unit of unitList()) {
           await sleep(1200);
           await sendUnitPhoto(ctx, unit);
         }
@@ -166,8 +176,9 @@ export async function runTool(
 
     case "kirim_foto_unit": {
       const pick = String(input.unit ?? "semua");
-      const units =
-        pick === "semua" ? UNIT_LIST : [UNITS[pick as UnitKey] ?? matchUnit(pick) ?? UNITS.t25];
+      const fallback = unitList()[0];
+      const picked = getUnit(pick) ?? matchUnit(pick) ?? fallback;
+      const units = pick === "semua" ? unitList() : picked ? [picked] : [];
       for (const [index, unit] of units.entries()) {
         if (index > 0) await sleep(1200);
         await sendUnitPhoto(ctx, unit);
@@ -203,7 +214,8 @@ export async function runTool(
     }
 
     case "hitung_estimasi": {
-      const unit = UNITS[String(input.unit) as UnitKey] ?? UNITS.t25;
+      const unit = getUnit(String(input.unit)) ?? matchUnit(String(input.unit)) ?? unitList()[0];
+      if (!unit) return JSON.stringify({ error: "unit tidak tersedia, eskalasi ke admin" });
       const luas = Number(input.luas_ha ?? 0);
       if (!luas || luas <= 0) return JSON.stringify({ error: "luas_ha harus lebih dari 0" });
       const total = Math.round(unit.pricePerHectare * luas);
@@ -287,7 +299,8 @@ export function missingFields(
   if (!contact.nama) kurang.push("nama penanggung jawab");
   if (!contact.lokasi) kurang.push("lokasi lahan");
   if (!order.luas_ha) kurang.push("luas lahan dalam hektar");
-  if (!order.unit_key) kurang.push("unit yang dipilih (T25 atau T25P)");
+  if (!order.unit_key)
+    kurang.push(`unit yang dipilih (${unitList().map((unit) => unit.name).join(" / ")})`);
   if (!order.jadwal) kurang.push("rencana tanggal pengerjaan");
   return kurang;
 }
